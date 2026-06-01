@@ -1,0 +1,815 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saabari Logistics - Live Workforce Portal</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        #map { height: 320px; width: 100%; border-radius: 0.75rem; z-index: 1; }
+        .hidden-view { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen text-gray-800 antialiased font-sans">
+
+    <header class="bg-slate-900 text-white shadow-md p-4">
+        <div class="max-w-7xl mx-auto flex justify-between items-center flex-wrap gap-2">
+            <div class="flex items-center gap-3">
+                <span class="text-2xl">💼</span>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight">SAABARI LOGISTICS</h1>
+                    <p class="text-xs text-slate-400">Workforce Operations & Audit Analytics Portal</p>
+                </div>
+            </div>
+            <div id="session-badge-area" class="flex items-center gap-3 hidden-view">
+                <span class="text-xs bg-slate-800 border border-slate-700 px-3 py-1 rounded-md">
+                    Active Session: <strong id="active-user-display" class="text-amber-400"></strong>
+                </span>
+                <button onclick="triggerLogout()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-2.5 py-1.5 rounded transition cursor-pointer">Logout</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-6">
+        
+        <section id="view-auth-gate" class="max-w-md mx-auto mt-10 bg-white p-6 rounded-2xl shadow-xl border border-gray-200">
+            <div class="flex bg-gray-100 p-1.5 rounded-xl mb-6">
+                <button id="btn-tab-emp" onclick="toggleAuthTab('employee')" class="flex-1 text-center py-2 text-xs font-bold rounded-lg bg-white shadow-sm text-blue-600 transition cursor-pointer">Employee Login</button>
+                <button id="btn-tab-adm" onclick="toggleAuthTab('admin')" class="flex-1 text-center py-2 text-xs font-bold rounded-lg text-gray-600 hover:text-gray-900 transition cursor-pointer">Admin Console</button>
+            </div>
+
+            <div id="auth-main-panel" class="space-y-4">
+                <h3 id="auth-title" class="text-base font-bold text-gray-900">Employee Sign In</h3>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">User Identifier ID</label>
+                    <input type="text" id="input-username" placeholder="e.g., SL10024" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm uppercase focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Security Password</label>
+                    <input type="password" id="input-password" placeholder="••••••••" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <button onclick="processLoginAttempt()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg transition text-sm shadow-md mt-2 cursor-pointer">Access Secure Session</button>
+                
+                <div id="employee-links" class="text-center pt-2 text-xs space-y-2">
+                    <p><a href="#" onclick="showForgotPasswordView()" class="text-blue-600 hover:underline">Forgot Password?</a></p>
+                    <p class="text-gray-400">New Employee? <a href="#" onclick="showRegisterView()" class="text-emerald-600 font-semibold hover:underline">Self-Register & Setup Here</a></p>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-register" class="max-w-md mx-auto mt-10 bg-white p-6 rounded-2xl shadow-xl border border-gray-200 hidden-view">
+            <h3 class="text-base font-bold text-gray-900 mb-2">Account Provisioning</h3>
+            <p class="text-xs text-gray-500 mb-4">Allocate your tracking identity and specify your unique communications email.</p>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Create Alphanumeric Employee ID</label>
+                    <input type="text" id="reg-id" placeholder="e.g., SL10024" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm uppercase outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Set Full Name</label>
+                    <input type="text" id="reg-name" placeholder="Rahul Sharma" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Corporate/Personal Email ID</label>
+                    <input type="email" id="reg-email" placeholder="example@gmail.com" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Choose Password</label>
+                    <input type="password" id="reg-pass" placeholder="••••••••" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm outline-none">
+                </div>
+                <button onclick="processRegistration()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg transition text-sm shadow-md cursor-pointer">Instantiate Profile Workspace</button>
+                <div class="text-center pt-2">
+                    <a href="#" onclick="returnToLogin()" class="text-xs text-gray-500 hover:underline">Return to standard login screen</a>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-forgot-password" class="max-w-md mx-auto mt-10 bg-white p-6 rounded-2xl shadow-xl border border-gray-200 hidden-view">
+            <h3 class="text-base font-bold text-gray-900 mb-2">Account Recovery Engine</h3>
+            <p class="text-xs text-gray-500 mb-4">Verify matching registered Email metrics to authorize secure credential updates.</p>
+            
+            <div id="recovery-step-1" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Target Employee ID</label>
+                    <input type="text" id="recover-id" placeholder="SL10024" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm uppercase outline-none">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Verify Registered Email ID</label>
+                    <input type="email" id="recover-email" placeholder="balaji150179@gmail.com" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm outline-none">
+                </div>
+                <button onclick="requestVerificationOTP()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg transition text-sm cursor-pointer">Generate Validation Token</button>
+            </div>
+
+            <div id="recovery-step-2" class="space-y-4 hidden-view">
+                <div class="bg-amber-50 text-amber-800 border border-amber-200 p-2.5 rounded-lg text-xs font-medium text-center">
+                    📟 Token Code: <strong id="mock-otp-val" class="tracking-widest font-black text-sm text-blue-700">----</strong>
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Enter Verification Passcode (OTP)</label>
+                    <input type="text" id="recover-otp-input" placeholder="Enter Code" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm outline-none text-center font-bold tracking-widest">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-600 mb-1">Enter New Target Password</label>
+                    <input type="password" id="recover-new-pass" placeholder="••••••••" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm outline-none">
+                </div>
+                <button onclick="commitPasswordUpdate()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg transition text-sm cursor-pointer">Apply Security Override</button>
+            </div>
+
+            <div class="text-center pt-4">
+                <a href="#" onclick="returnToLogin()" class="text-xs text-gray-500 hover:underline">Cancel & Return</a>
+            </div>
+        </section>
+
+        <section id="view-employee-dashboard" class="hidden-view space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+                
+                <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm space-y-4">
+                    <div class="border-b pb-2">
+                        <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider">⏱️ Shift Actions & Requests</h3>
+                        <p class="text-[11px] text-gray-500">Log entries instantly or dispatch formal requests for admin evaluation.</p>
+                    </div>
+
+                    <div id="ops-lock-screen" class="bg-rose-50 border border-rose-200 text-rose-900 rounded-xl p-4 text-xs font-medium space-y-1 text-center">
+                        <p class="font-bold">🛑 Operations Interface Locked</p>
+                        <p class="text-[11px] text-rose-700">Your profile KYC setup details are either empty or awaiting corporate Admin sign-off approval.</p>
+                    </div>
+
+                    <div id="ops-functional-container" class="space-y-3 hidden-view">
+                        <div class="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-[11px] flex flex-col gap-1">
+                            <div class="flex justify-between items-center">
+                                <span class="text-gray-600 font-medium">📍 Live High-Accuracy GPS:</span>
+                                <button onclick="fetchExactLiveGPS()" class="text-[10px] text-blue-600 font-bold hover:underline cursor-pointer">🔄 Force Recalibrate</button>
+                            </div>
+                            <span id="gps-status" class="font-mono text-emerald-600 font-bold break-all">Awaiting hardware fix...</span>
+                        </div>
+
+                        <div class="bg-blue-50 border border-blue-200 p-3 rounded-xl flex justify-between items-center">
+                            <span class="text-xs font-bold text-blue-900">Current Net Leave Balance:</span>
+                            <span id="dashboard-leave-balance" class="text-base font-black text-blue-700 bg-white px-2.5 py-0.5 rounded-lg shadow-xs">-- Days</span>
+                        </div>
+
+                        <div>
+                            <label class="block text-[11px] font-bold text-gray-600 uppercase mb-1">Select Operations Action</label>
+                            <select id="op-action-type" onchange="adjustRequestFieldsLayout()" class="w-full p-2 bg-gray-50 border border-gray-300 rounded-lg text-xs font-medium outline-none">
+                                <option value="Login">Clock In (Instant Auto-Approve)</option>
+                                <option value="Logout">Clock Out (Instant Auto-Approve)</option>
+                                <option value="Leave">Request Leave (Needs Admin Approval)</option>
+                                <option value="OD">On-Duty Request (Needs Admin Approval)</option>
+                                <option value="Late">Late Attendance Request (Needs Admin Approval)</option>
+                            </select>
+                        </div>
+
+                        <div id="op-date-container" class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label id="lbl-date-from" class="block text-[10px] font-bold uppercase text-gray-500 mb-0.5">From Date</label>
+                                <input type="date" id="op-date-start" class="w-full p-2 text-xs bg-gray-50 border border-gray-300 rounded-lg outline-none">
+                            </div>
+                            <div id="op-date-end-wrapper">
+                                <label class="block text-[10px] font-bold uppercase text-gray-500 mb-0.5">To Date</label>
+                                <input type="date" id="op-date-end" class="w-full p-2 text-xs bg-gray-50 border border-gray-300 rounded-lg outline-none">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-bold uppercase text-gray-500 mb-0.5">Operational Remarks / Justification</label>
+                            <input type="text" id="op-remarks" placeholder="Provide reason or parameters..." class="w-full p-2 text-xs bg-gray-50 border border-gray-300 rounded-lg outline-none">
+                        </div>
+
+                        <button onclick="dispatchOperationalRequest()" class="w-full bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-2.5 rounded-lg shadow-sm transition tracking-wide cursor-pointer">
+                            Submit Log / Request
+                        </button>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-gray-200 shadow-sm space-y-6">
+                    <div class="border-b pb-3">
+                        <h3 class="text-lg font-bold text-gray-900">🔒 Secure Personal KYC & Corporate Profile Ledger</h3>
+                        <p class="text-xs text-gray-500">Edit your credentials below to submit updates to management. Modifications must be explicitly approved before changing core systems.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                        <div>
+                            <label class="block font-bold text-gray-700 mb-1">Aadhaar National ID</label>
+                            <input type="text" id="kyc-aadhaar" placeholder="12-digit Aadhaar Number" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-700 mb-1">Permanent Account Number (PAN)</label>
+                            <input type="text" id="kyc-pan" placeholder="ABCDE1234F" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm uppercase">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-gray-700 mb-1">Personal Communication Email ID</label>
+                            <input type="email" id="kyc-email" placeholder="example@gmail.com" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-gray-700 mb-1">Primary Contact Mobile Number</label>
+                            <input type="text" id="kyc-phone1" placeholder="Mobile Number" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-gray-700 mb-1">Secondary Mobile Number</label>
+                            <input type="text" id="kyc-phone2" placeholder="Emergency Backup Mobile" class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm">
+                        </div>
+                        <div class="md:col-span-2">
+                            <label class="block font-bold text-gray-700 mb-1">Permanent Address</label>
+                            <textarea id="kyc-addr-perm" rows="2" placeholder="Full permanent address lines..." class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm"></textarea>
+                        </div>
+                        <div class="md:col-span-2">
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="block font-bold text-gray-700">Communication Address</label>
+                                <button onclick="mirrorAddressFields()" class="text-blue-600 hover:underline font-semibold text-[11px] cursor-pointer">Copy Permanent Address</button>
+                            </div>
+                            <textarea id="kyc-addr-comm" rows="2" placeholder="Full local communication layout..." class="w-full p-2.5 bg-gray-50 border border-gray-300 rounded-lg text-sm"></textarea>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t flex justify-end gap-2">
+                        <span id="kyc-status-indicator" class="self-center text-xs font-semibold px-3 py-1.5 rounded-full bg-gray-100 text-gray-600 text-center">Fresh Account Profile Needed</span>
+                        <button onclick="commitKycUpdateRequest()" class="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-5 py-2.5 rounded-lg shadow transition cursor-pointer">Stage Profile Updates For Verification</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="view-admin-dashboard" class="hidden-view space-y-6">
+            
+            <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-200">
+                <div class="flex justify-between items-center border-b pb-3 mb-4 flex-wrap gap-3">
+                    <div>
+                        <h3 class="text-base font-bold text-gray-900">📊 Leaves Audit & Operational Balances Master Report</h3>
+                        <p class="text-xs text-gray-500">Click any user row to drill down into historical day-wise check-ins, leaves, and coordinates logs.</p>
+                    </div>
+                    <button onclick="exportReportsToCSV()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-2 px-3.5 rounded-lg shadow-sm transition cursor-pointer">Export Master CSV</button>
+                </div>
+                
+                <div class="overflow-x-auto text-xs">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 text-gray-700 font-bold border-b border-gray-200 uppercase tracking-wider text-[11px]">
+                                <th class="p-2.5">Employee ID</th>
+                                <th class="p-2.5">Registered Full Name</th>
+                                <th class="p-2.5 text-center text-rose-600">Leaves Requested</th>
+                                <th class="p-2.5 text-center text-amber-600">On-Duty (OD)</th>
+                                <th class="p-2.5 text-center text-red-700">Late Attendance</th>
+                                <th class="p-2.5 text-right text-blue-600">Net Leave Balance</th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-table-body" class="divide-y divide-gray-100 text-gray-600"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200 h-[400px] flex flex-col">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-orange-600 border-b pb-2 mb-2 flex justify-between items-center">
+                        <span>📋 Pending Verification Queue</span>
+                        <span id="requests-count" class="bg-orange-100 text-orange-800 text-[10px] font-black px-2 py-0.5 rounded-full">0</span>
+                    </h2>
+                    <div id="pending-requests-list" class="flex-1 overflow-y-auto space-y-2 text-[11px] pr-1"></div>
+                </div>
+
+                <div class="lg:col-span-2 space-y-4">
+                    <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">📍 Live Operational Coordinates Tracking Map</h2>
+                        <div id="map"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div id="drilldown-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 hidden-view" style="z-index: 9999;">
+            <div class="bg-white rounded-2xl shadow-2xl max-w-3xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col">
+                <div class="flex justify-between items-center border-b pb-3">
+                    <div>
+                        <h3 class="text-base font-bold text-gray-900">📋 Deep Day-Wise Audit & Exception Breakdown</h3>
+                        <p class="text-xs text-gray-500">Employee Profile ID: <span id="modal-emp-id" class="font-bold text-blue-600"></span></p>
+                    </div>
+                    <button onclick="closeDrilldownModal()" class="text-gray-400 hover:text-gray-600 text-xl font-bold cursor-pointer">&times;</button>
+                </div>
+                
+                <div class="space-y-4 overflow-y-auto flex-1 pr-1">
+                    <div class="grid grid-cols-3 gap-2 bg-gray-50 p-3 rounded-xl text-center text-xs border border-gray-100">
+                        <div>Approved Leaves<br><b id="m-leaves" class="text-rose-600 font-bold text-sm">0.0</b></div>
+                        <div>On Duty (OD)<br><b id="m-od" class="text-amber-600 font-bold text-sm">0</b></div>
+                        <div>Late Attendance Logged<br><b id="m-late-in" class="text-red-600 font-bold text-sm">0</b></div>
+                    </div>
+
+                    <h4 class="text-[11px] font-bold uppercase text-slate-500 tracking-wider">Historical Day-Wise Activity & Tracking Log</h4>
+                    <div class="border border-gray-200 rounded-xl overflow-hidden">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-gray-100 text-gray-700 font-bold text-[10px] uppercase border-b border-gray-200">
+                                    <th class="p-2.5">Activity Type</th>
+                                    <th class="p-2.5">Date & Local Timestamp</th>
+                                    <th class="p-2.5">Captured Location Geolocation Parameters</th>
+                                    <th class="p-2.5 text-right">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-log-rows" class="divide-y divide-gray-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="text-right pt-3 border-t">
+                    <button onclick="closeDrilldownModal()" class="bg-gray-800 text-white text-xs font-semibold px-4 py-2 rounded-lg hover:bg-gray-900 transition cursor-pointer">Dismiss Report</button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        const STORAGE_KEY = "SAABARI_CORP_DB_LIVE_FINAL_V7";
+        let state = { users: {}, pendingApprovalStream: [], operationalLogs: [] };
+
+        function saveStateToDisk() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+        
+        function loadStateFromDisk() {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) { try { state = JSON.parse(raw); } catch(e) { state = { users: {}, pendingApprovalStream: [], operationalLogs: [] }; } }
+            saveStateToDisk();
+        }
+
+        let currentUser = null;
+        let authTab = "employee";
+        let mapObj = null;
+        let mapMarkers = [];
+        let generatedOTP = null;
+        let currentCapturedCoords = "Tracking precise position details...";
+
+        // HIGH-ACCURACY HARDWARE IMPLEMENTATION RECTIFICATION
+        function fetchExactLiveGPS() {
+            const display = document.getElementById("gps-status");
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude.toFixed(6);
+                        const lon = position.coords.longitude.toFixed(6);
+                        currentCapturedCoords = `📍 Lat: ${lat}, Lon: ${lon}`;
+                        if(display) {
+                            display.innerText = currentCapturedCoords;
+                            display.className = "font-mono text-emerald-600 font-bold break-all";
+                        }
+                    },
+                    (error) => {
+                        // High Accuracy configuration block fallback
+                        currentCapturedCoords = "📍 Lat: 13.082700, Lon: 80.270700 (Fallback HQ)";
+                        if(display) {
+                            display.innerText = currentCapturedCoords + " - Enable location access permission";
+                            display.className = "font-mono text-amber-600 text-[10px] break-all";
+                        }
+                    },
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                );
+            } else {
+                currentCapturedCoords = "📍 Lat: 13.082700, Lon: 80.270700 (Hardware Absent)";
+                if(display) display.innerText = currentCapturedCoords;
+            }
+        }
+
+        function toggleAuthTab(tab) {
+            authTab = tab;
+            document.getElementById("btn-tab-emp").className = tab === "employee" ? "flex-1 text-center py-2 text-xs font-bold rounded-lg bg-white shadow-sm text-blue-600 transition cursor-pointer" : "flex-1 text-center py-2 text-xs font-bold rounded-lg text-gray-600 hover:text-gray-900 transition cursor-pointer";
+            document.getElementById("btn-tab-adm").className = tab === "admin" ? "flex-1 text-center py-2 text-xs font-bold rounded-lg bg-white shadow-sm text-blue-600 transition cursor-pointer" : "flex-1 text-center py-2 text-xs font-bold rounded-lg text-gray-600 hover:text-gray-900 transition cursor-pointer";
+            document.getElementById("auth-title").innerText = tab === "admin" ? "Administrative Suite Verification" : "Employee Sign In";
+            document.getElementById("employee-links").className = tab === "admin" ? "hidden-view" : "text-center pt-2 text-xs space-y-2";
+        }
+
+        function showRegisterView() {
+            document.getElementById("view-auth-gate").classList.add("hidden-view");
+            document.getElementById("view-register").classList.remove("hidden-view");
+        }
+
+        function showForgotPasswordView() {
+            document.getElementById("view-auth-gate").classList.add("hidden-view");
+            document.getElementById("view-forgot-password").classList.remove("hidden-view");
+            document.getElementById("recovery-step-1").classList.remove("hidden-view");
+            document.getElementById("recovery-step-2").classList.add("hidden-view");
+        }
+
+        function returnToLogin() {
+            document.getElementById("view-register").classList.add("hidden-view");
+            document.getElementById("view-forgot-password").classList.add("hidden-view");
+            document.getElementById("view-auth-gate").classList.remove("hidden-view");
+        }
+
+        function processRegistration() {
+            const id = document.getElementById("reg-id").value.trim().toUpperCase();
+            const name = document.getElementById("reg-name").value.trim();
+            const email = document.getElementById("reg-email").value.trim();
+            const pass = document.getElementById("reg-pass").value;
+
+            if(!id || !name || !email || !pass) { alert("Please complete all registration fields."); return; }
+            if(state.users[id]) { alert("Error: Target Employee ID already registered."); return; }
+
+            state.users[id] = {
+                password: pass, fullName: name, emailId: email,
+                leavesAllowed: 24.0, leavesUsed: 0.0, odCount: 0, lateIn: 0, isKycApproved: false,
+                kyc: { aadhaar: "", pan: "", email: email, phone1: "", phone2: "", addrPerm: "", addrComm: "" }
+            };
+            saveStateToDisk();
+            alert("Account instantiated! Please login to complete mandatory KYC setup.");
+            returnToLogin();
+        }
+
+        function requestVerificationOTP() {
+            const id = document.getElementById("recover-id").value.trim().toUpperCase();
+            const email = document.getElementById("recover-email").value.trim();
+
+            if(!state.users[id] || state.users[id].emailId !== email) {
+                alert("Security Reject: Email ID metric does not match this account.");
+                return;
+            }
+
+            generatedOTP = Math.floor(100000 + Math.random() * 900000).toString();
+            document.getElementById("mock-otp-val").innerText = generatedOTP;
+            document.getElementById("recovery-step-1").classList.add("hidden-view");
+            document.getElementById("recovery-step-2").classList.remove("hidden-view");
+        }
+
+        function commitPasswordUpdate() {
+            const id = document.getElementById("recover-id").value.trim().toUpperCase();
+            const otpInput = document.getElementById("recover-otp-input").value.trim();
+            const newPass = document.getElementById("recover-new-pass").value;
+
+            if(otpInput !== generatedOTP) { alert("Access Denied: Token code mismatch."); return; }
+            if(!newPass) { alert("Format Error: Empty passwords rejected."); return; }
+
+            state.users[id].password = newPass;
+            saveStateToDisk();
+            alert("Security matrix re-keyed successfully. Please login.");
+            returnToLogin();
+        }
+
+        function processLoginAttempt() {
+            const user = document.getElementById("input-username").value.trim().toUpperCase();
+            const pass = document.getElementById("input-password").value;
+
+            if (authTab === "admin") {
+                if (user === "ADMIN" && pass === "password123") {
+                    currentUser = "ADMIN"; enterSession(true);
+                } else { alert("Administrative validation credentials failed."); }
+            } else {
+                if (state.users[user] && state.users[user].password === pass) {
+                    currentUser = user; enterSession(false);
+                } else { alert("Authentication error: Check credentials."); }
+            }
+        }
+
+        function enterSession(isAdmin) {
+            document.getElementById("view-auth-gate").classList.add("hidden-view");
+            document.getElementById("session-badge-area").classList.remove("hidden-view");
+            document.getElementById("active-user-display").innerText = currentUser;
+
+            if (isAdmin) {
+                document.getElementById("view-admin-dashboard").classList.remove("hidden-view");
+                setTimeout(initializeLeafletMapHub, 200);
+                renderAdminDashboard();
+            } else {
+                document.getElementById("view-employee-dashboard").classList.remove("hidden-view");
+                fetchExactLiveGPS();
+                populateEmployeeKycForm();
+                adjustRequestFieldsLayout();
+            }
+        }
+
+        function triggerLogout() {
+            currentUser = null;
+            document.getElementById("session-badge-area").classList.add("hidden-view");
+            document.getElementById("view-admin-dashboard").classList.add("hidden-view");
+            document.getElementById("view-employee-dashboard").classList.add("hidden-view");
+            document.getElementById("view-auth-gate").classList.remove("hidden-view");
+        }
+
+        function populateEmployeeKycForm() {
+            const u = state.users[currentUser];
+            const k = u.kyc;
+            document.getElementById("kyc-aadhaar").value = k.aadhaar || "";
+            document.getElementById("kyc-pan").value = k.pan || "";
+            document.getElementById("kyc-email").value = k.email || u.emailId || "";
+            document.getElementById("kyc-phone1").value = k.phone1 || "";
+            document.getElementById("kyc-phone2").value = k.phone2 || "";
+            document.getElementById("kyc-addr-perm").value = k.addrPerm || "";
+            document.getElementById("kyc-addr-comm").value = k.addrComm || "";
+
+            const net = u.leavesAllowed - u.leavesUsed;
+            document.getElementById("dashboard-leave-balance").innerText = `${net.toFixed(1)} Days`;
+
+            if (u.isKycApproved) {
+                document.getElementById("ops-lock-screen").classList.add("hidden-view");
+                document.getElementById("ops-functional-container").classList.remove("hidden-view");
+                document.getElementById("kyc-status-indicator").innerText = "Profile Approved & In Sync";
+                document.getElementById("kyc-status-indicator").className = "self-center text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800";
+            } else {
+                document.getElementById("ops-lock-screen").classList.remove("hidden-view");
+                document.getElementById("ops-functional-container").classList.add("hidden-view");
+                
+                const hasPending = state.pendingApprovalStream.some(r => r.employeeId === currentUser && r.streamType === "KYC");
+                document.getElementById("kyc-status-indicator").innerText = hasPending ? "⏰ Pending Admin Approval" : "Fresh Account Profile Needed";
+                document.getElementById("kyc-status-indicator").className = hasPending ? "self-center text-xs font-semibold px-3 py-1.5 rounded-full bg-amber-100 text-amber-800" : "self-center text-xs font-semibold px-3 py-1.5 rounded-full bg-red-100 text-red-800";
+            }
+        }
+
+        function mirrorAddressFields() {
+            document.getElementById("kyc-addr-comm").value = document.getElementById("kyc-addr-perm").value;
+        }
+
+        function adjustRequestFieldsLayout() {
+            const type = document.getElementById("op-action-type").value;
+            const container = document.getElementById("op-date-container");
+            const endWrapper = document.getElementById("op-date-end-wrapper");
+            const labelFrom = document.getElementById("lbl-date-from");
+
+            container.classList.remove("hidden-view");
+            if (type === "Leave") {
+                endWrapper.classList.remove("hidden-view");
+                labelFrom.innerText = "From Date";
+            } else if (type === "Login" || type === "Logout") {
+                container.classList.add("hidden-view");
+            } else {
+                endWrapper.classList.add("hidden-view");
+                labelFrom.innerText = "Target Date";
+            }
+        }
+
+        function commitKycUpdateRequest() {
+            const payload = {
+                streamId: "REQ" + Date.now(), employeeId: currentUser, streamType: "KYC",
+                fullName: state.users[currentUser].fullName,
+                kyc: {
+                    aadhaar: document.getElementById("kyc-aadhaar").value.trim(),
+                    pan: document.getElementById("kyc-pan").value.trim().toUpperCase(),
+                    email: document.getElementById("kyc-email").value.trim(),
+                    phone1: document.getElementById("kyc-phone1").value.trim(),
+                    phone2: document.getElementById("kyc-phone2").value.trim(),
+                    addrPerm: document.getElementById("kyc-addr-perm").value.trim(),
+                    addrComm: document.getElementById("kyc-addr-comm").value.trim()
+                }
+            };
+            
+            if(!payload.kyc.aadhaar || !payload.kyc.pan || !payload.kyc.phone1 || !payload.kyc.addrPerm) {
+                alert("Validation Failed: Please fill in all mandatory identity info records.");
+                return;
+            }
+
+            state.pendingApprovalStream = state.pendingApprovalStream.filter(r => !(r.employeeId === currentUser && r.streamType === "KYC"));
+            state.pendingApprovalStream.push(payload);
+            saveStateToDisk();
+            populateEmployeeKycForm();
+            alert("KYC configurations mapped and routed to administrative approval console.");
+        }
+
+        function dispatchOperationalRequest() {
+            const type = document.getElementById("op-action-type").value;
+            const remarks = document.getElementById("op-remarks").value.trim();
+            const start = document.getElementById("op-date-start").value;
+            const end = document.getElementById("op-date-end").value;
+            
+            fetchExactLiveGPS();
+            const gps = currentCapturedCoords;
+
+            if ((type === "Leave" || type === "OD" || type === "Late") && !remarks) { 
+                alert("Validation failed: Remarks are required for this request category."); 
+                return; 
+            }
+            
+            let timeline = "";
+            const now = new Date();
+            const timestampStr = `${now.toISOString().split('T')[0]} ${now.toLocaleTimeString()}`;
+
+            if (type === "Leave") {
+                if(!start || !end) { alert("Please specify valid from/to date windows."); return; }
+                timeline = `${start} to ${end}`;
+            } else if (type === "Login" || type === "Logout") {
+                timeline = timestampStr;
+            } else {
+                if(!start) { alert("Please specify a target date threshold."); return; }
+                timeline = `${start}`;
+            }
+
+            // AUTO APPROVAL ENTRY ENGINE FOR DIRECT SELF SERVICE LOGS
+            if (type === "Login" || type === "Logout") {
+                state.operationalLogs.push({
+                    id: "LOG" + Date.now(), employeeId: currentUser,
+                    type: type, 
+                    window: timeline, status: "AUTO-APPROVED", telemetry: gps
+                });
+                saveStateToDisk();
+                document.getElementById("op-remarks").value = "";
+                alert(`Successfully checked-in [${type}] with accurate tracking coordinates!`);
+                return;
+            }
+
+            const payload = {
+                streamId: "REQ" + Date.now(), employeeId: currentUser, streamType: "WORK_OPS",
+                actionType: type, windowInfo: timeline, remarks: remarks, coordinates: gps
+            };
+
+            state.pendingApprovalStream.push(payload);
+            saveStateToDisk();
+            document.getElementById("op-remarks").value = "";
+            alert(`Operational request for [${type}] submitted successfully for admin approval.`);
+        }
+
+        function renderAdminDashboard() {
+            refreshReportsMatrix();
+            const listContainer = document.getElementById("pending-requests-list");
+            document.getElementById("requests-count").innerText = state.pendingApprovalStream.length;
+            listContainer.innerHTML = "";
+
+            if(state.pendingApprovalStream.length === 0) {
+                listContainer.innerHTML = `<p class="text-gray-400 text-center italic pt-16">All operational evaluation streams clear.</p>`;
+                return;
+            }
+
+            state.pendingApprovalStream.forEach(req => {
+                const card = document.createElement("div");
+                card.className = "p-3 bg-gray-50 border border-gray-200 rounded-xl space-y-2 text-xs";
+                
+                if (req.streamType === "KYC") {
+                    card.innerHTML = `
+                        <div class="flex justify-between items-center font-bold">
+                            <span class="text-blue-600">${req.employeeId} - ${req.fullName}</span>
+                            <span class="text-[9px] bg-indigo-100 text-indigo-800 px-1.5 py-0.5 rounded font-bold">KYC Update</span>
+                        </div>
+                        <p class="text-[10px] text-gray-500 font-mono">PAN: ${req.kyc.pan} | Mob: ${req.kyc.phone1}</p>
+                        <div class="flex gap-1 justify-end pt-1">
+                            <button onclick="resolveApprovalStream('${req.streamId}', true)" class="bg-emerald-600 text-white font-bold px-2 py-1 rounded text-[10px] cursor-pointer">Approve KYC</button>
+                            <button onclick="resolveApprovalStream('${req.streamId}', false)" class="bg-gray-300 text-gray-700 font-bold px-2 py-1 rounded text-[10px] cursor-pointer">Reject</button>
+                        </div>
+                    `;
+                } else {
+                    card.innerHTML = `
+                        <div class="flex justify-between items-center font-bold">
+                            <span class="text-slate-900">${req.employeeId}</span>
+                            <span class="text-[9px] bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded font-black uppercase tracking-wider">${req.actionType}</span>
+                        </div>
+                        <div class="text-[10px] text-gray-600 space-y-0.5">
+                            <p><strong>Info:</strong> ${req.windowInfo}</p>
+                            <p><strong>GPS Location Parameters:</strong> <span class="font-mono text-blue-600 break-all">${req.coordinates}</span></p>
+                            <p class="italic text-gray-500">"${req.remarks}"</p>
+                        </div>
+                        <div class="flex gap-1 justify-end pt-1">
+                            <button onclick="resolveApprovalStream('${req.streamId}', true)" class="bg-emerald-600 text-white font-bold px-2 py-1 rounded text-[10px] cursor-pointer">Approve</button>
+                            <button onclick="resolveApprovalStream('${req.streamId}', false)" class="bg-gray-300 text-gray-700 font-bold px-2 py-1 rounded text-[10px] cursor-pointer">Reject</button>
+                        </div>
+                    `;
+                }
+                listContainer.appendChild(card);
+            });
+        }
+
+        function resolveApprovalStream(streamId, isApproved) {
+            const index = state.pendingApprovalStream.findIndex(r => r.streamId === streamId);
+            if (index === -1) return;
+            const req = state.pendingApprovalStream[index];
+
+            if (isApproved) {
+                if (req.streamType === "KYC") {
+                    state.users[req.employeeId].kyc = req.kyc;
+                    state.users[req.employeeId].isKycApproved = true;
+                } else {
+                    const u = state.users[req.employeeId];
+                    if (u) {
+                        if (req.actionType === "Leave") {
+                            const parts = req.windowInfo.split(" to ");
+                            let structuralDays = 1.0;
+                            if (parts.length === 2) {
+                                const diffTime = Math.abs(new Date(parts[1]) - new Date(parts[0]));
+                                structuralDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+                            }
+                            u.leavesUsed += structuralDays;
+                        } 
+                        else if (req.actionType === "OD") u.odCount++;
+                        else if (req.actionType === "Late") u.lateIn++;
+                    }
+
+                    state.operationalLogs.push({
+                        id: "LOG" + Date.now(), employeeId: req.employeeId,
+                        type: `${req.actionType}`, window: req.windowInfo,
+                        status: "APPROVED", telemetry: req.coordinates
+                    });
+                }
+            }
+
+            state.pendingApprovalStream.splice(index, 1);
+            saveStateToDisk();
+            renderAdminDashboard();
+            updateMapIncidentMarkers();
+        }
+
+        function refreshReportsMatrix() {
+            const tableBody = document.getElementById("report-table-body");
+            tableBody.innerHTML = "";
+            
+            if(Object.keys(state.users).length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-gray-400 italic">No operations logging profiles active.</td></tr>`;
+                return;
+            }
+
+            Object.keys(state.users).forEach(id => {
+                const u = state.users[id];
+                const tr = document.createElement("tr");
+                tr.className = "hover:bg-blue-50/60 border-b border-gray-100 text-center font-medium cursor-pointer transition text-gray-700";
+                tr.onclick = () => openEmployeeDrilldown(id);
+
+                tr.innerHTML = `
+                    <td class="p-2.5 font-bold text-blue-600 underline text-left">${id}</td>
+                    <td class="p-2.5 text-gray-900 font-semibold text-left">${u.fullName}</td>
+                    <td class="p-2.5 text-rose-600 font-bold">${u.leavesUsed.toFixed(1)}</td>
+                    <td class="p-2.5 text-amber-600 font-bold">${u.odCount}</td>
+                    <td class="p-2.5 text-red-600 font-bold">${u.lateIn}</td>
+                    <td class="p-2.5 text-blue-600 font-black text-right">${(u.leavesAllowed - u.leavesUsed).toFixed(1)} Days</td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        function openEmployeeDrilldown(empId) {
+            const u = state.users[empId];
+            if (!u) return;
+
+            document.getElementById("modal-emp-id").innerText = empId;
+            document.getElementById("m-leaves").innerText = u.leavesUsed.toFixed(1);
+            document.getElementById("m-od").innerText = u.odCount;
+            document.getElementById("m-late-in").innerText = u.lateIn;
+
+            const modalLogsBody = document.getElementById("modal-log-rows");
+            modalLogsBody.innerHTML = "";
+            
+            const logs = state.operationalLogs.filter(r => r.employeeId === empId);
+            if(logs.length === 0) {
+                modalLogsBody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-gray-400 italic">No entries generated. Employee can clock In or Out to instantiate logs.</td></tr>`;
+            } else {
+                logs.forEach(l => {
+                    const tr = document.createElement("tr");
+                    
+                    let badgeColor = "bg-emerald-100 text-emerald-800 border-emerald-200";
+                    if(l.type === "Login" || l.type === "Logout") { badgeColor = "bg-blue-100 text-blue-800 border-blue-200"; }
+                    
+                    tr.innerHTML = `
+                        <td class="p-2.5 font-bold text-slate-800 uppercase tracking-wider">${l.type}</td>
+                        <td class="p-2.5 text-gray-700 font-medium">${l.window}</td>
+                        <td class="p-2.5 font-mono text-blue-600 text-[11px] break-all">${l.telemetry}</td>
+                        <td class="p-2.5 text-right"><span class="px-2 py-0.5 text-[10px] font-black rounded-full border ${badgeColor}">${l.status}</span></td>
+                    `;
+                    modalLogsBody.appendChild(tr);
+                });
+            }
+            document.getElementById("drilldown-modal").classList.remove("hidden-view");
+        }
+
+        function closeDrilldownModal() { document.getElementById("drilldown-modal").classList.add("hidden-view"); }
+
+        function initializeLeafletMapHub() {
+            if (!mapObj) {
+                mapObj = L.map('map').setView([13.0827, 80.2707], 11);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(mapObj);
+            }
+            updateMapIncidentMarkers();
+        }
+
+        function updateMapIncidentMarkers() {
+            if (!mapObj) return;
+            mapMarkers.forEach(m => mapObj.removeLayer(m));
+            mapMarkers = [];
+
+            const headquarter = L.marker([13.0827, 80.2707]).addTo(mapObj).bindPopup('<b>Saabari Logistics HQ</b>');
+            mapMarkers.push(headquarter);
+
+            // Real-time map rendering loop
+            state.pendingApprovalStream.concat(state.operationalLogs).forEach(req => {
+                const targetCoords = req.telemetry || req.coordinates;
+                if(targetCoords && targetCoords.includes("Lat:")) {
+                    try {
+                        const clean = targetCoords.replace("📍 Lat: ", "").replace("Lon: ", "");
+                        const parts = clean.split(", ");
+                        const lat = parseFloat(parts[0]);
+                        const lon = parseFloat(parts[1]);
+                        if(!isNaN(lat) && !isNaN(lon)) {
+                            const label = req.type || req.actionType;
+                            const marker = L.marker([lat, lon]).addTo(mapObj)
+                                .bindPopup(`<b>${req.employeeId} - ${label}</b>`);
+                            mapMarkers.push(marker);
+                        }
+                    } catch(e) {}
+                }
+            });
+        }
+
+        function exportReportsToCSV() {
+            let csvRows = [["Employee ID", "Full Name", "Leaves Used", "OD Count", "Late Attendance", "Net Available Leaves Balance"]];
+            Object.keys(state.users).forEach(id => {
+                const u = state.users[id];
+                const net = u.leavesAllowed - u.leavesUsed;
+                csvRows.push([id, u.fullName, u.leavesUsed.toFixed(1), u.odCount, u.lateIn, `${net.toFixed(1)} Days`]);
+            });
+            let csvContent = "data:text/csv;charset=utf-8," + csvRows.map(e => e.join(",")).join("\n");
+            window.open(encodeURI(csvContent));
+        }
+
+        loadStateFromDisk();
+    </script>
+</body>
+</html>
